@@ -1,0 +1,10 @@
+curl -X POST https://predictive-maintenance-y650.onrender.com/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Type": "L",
+    "Air temperature": 300.5,
+    "Process temperature": 309.2,
+    "Rotational speed": 1320,
+    "Torque": 65.5,
+    "Tool wear": 215
+  }'
