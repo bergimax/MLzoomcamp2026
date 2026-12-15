@@ -1,54 +1,56 @@
-# Deploy su Render.com
+# Deploy on Render.com
 
 Live: **https://predictive-maintenance-y650.onrender.com**
 
-Il servizio è deployato come **Web Service Docker** (usa il `Dockerfile` nella root del repo).
+The service is deployed as a **Docker Web Service** (it uses the `Dockerfile` in the repo root).
 
-## Prerequisiti
-- Repository su GitHub (o GitLab) con questi file nella root: `Dockerfile`, `requirements.txt`, `predict.py`, `best_model_ai4i.pkl`
-  (il `.pkl` deve essere committato, il Dockerfile lo copia nell'immagine).
-- Account su [render.com](https://render.com) collegato a GitHub.
+## Prerequisites
+- A GitHub (or GitLab) repository with these files in the root: `Dockerfile`, `requirements.txt`, `predict.py`, `best_model_ai4i.pkl`
+  (the `.pkl` must be committed, because the Dockerfile copies it into the image).
+- A [render.com](https://render.com) account connected to GitHub.
 
-## Passi
-1. Dashboard Render → **New +** → **Web Service**.
-2. **Build and deploy from a Git repository** → seleziona il repo.
-3. Imposta:
-   | Campo | Valore |
+## Steps
+1. Render dashboard → **New +** → **Web Service**.
+2. **Build and deploy from a Git repository** → select the repo.
+3. Set:
+   | Field | Value |
    |---|---|
-   | Name | `predictive-maintenance` (determina l'URL `*.onrender.com`) |
+   | Name | `predictive-maintenance` (determines the `*.onrender.com` URL) |
    | Language / Runtime | **Docker** |
    | Branch | `main` |
-   | Root Directory | cartella che contiene il `Dockerfile` (vuoto se è la root del repo) |
+   | Root Directory | folder containing the `Dockerfile` (empty if it is the repo root) |
    | Instance Type | **Free** |
-   | Start Command | lasciare vuoto (usa il `CMD` del Dockerfile) |
-4. **Create Web Service**. Render builda l'immagine e avvia il container.
-5. Non serve configurare la porta: il `CMD` fa `gunicorn --bind 0.0.0.0:${PORT:-5000}` e Render inietta `$PORT`.
-6. Quando lo stato è **Live**, verifica:
+   | Start Command | leave empty (uses the Dockerfile `CMD`) |
+4. **Create Web Service**. Render builds the image and starts the container.
+5. No port configuration needed: the `CMD` runs `gunicorn --bind 0.0.0.0:${PORT:-5000}` and Render injects `$PORT`.
+6. When the status is **Live**, verify:
    ```bash
-   curl https://<nome>.onrender.com/
+   curl https://<name>.onrender.com/
    ```
-7. Ogni `git push` sul branch fa ripartire automaticamente il deploy (Auto-Deploy).
+7. Every `git push` to the branch triggers a new deploy automatically (Auto-Deploy).
 
-## Note sul piano Free
-- Dopo ~15 minuti di inattività il servizio va in sleep: la **prima richiesta impiega 20-60 s** (cold start), le successive sono immediate.
-- Per puntare `test_service.py` al servizio cloud, cambia `URL` con `https://<nome>.onrender.com/predict`.
+## Notes on the Free plan
+- After ~15 minutes of inactivity the service goes to sleep: the **first request takes 20-60 s** (cold start), later ones are immediate.
+- To point `test_service.py` at the cloud service, change `URL` to `https://<name>.onrender.com/predict`.
 
 ## Troubleshooting
-- **Build fallita su `COPY best_model_ai4i.pkl`**: il file non è nel repo (controlla `.gitignore`).
-- **Errori di unpickle**: la versione di scikit-learn/xgboost in `requirements.txt` deve coincidere con quella usata in `train.py`.
-- **502 / timeout al primo accesso**: attendere il cold start e riprovare.
+- **Build fails on `COPY best_model_ai4i.pkl`**: the file is not in the repo (check `.gitignore`).
+- **Unpickle errors**: the scikit-learn/xgboost versions in `requirements.txt` must match those used by `train.py`.
+- **502 / timeout on first access**: wait for the cold start and retry.
 
-## Test effettuati sul deploy (15/12/2026)
+## Tests run on the deployment (2026-12-15)
 
-| # | Test | Risultato | Screenshot |
+| # | Test | Result | Screenshot |
 |---|---|---|---|
 | 1 | `GET /` health check | 200, `{"modello":"XGBoost (Tuned)","soglia":0.85,"status":"online"}` | [01](screenshots/01_health_check.jpg) |
-| 2 | `POST /predict` sovraccarico/usura alta | 200, `GUASTO`, p=0.9993 | [02](screenshots/02_predict_guasto.jpg) |
-| 3 | `POST /predict` macchina normale | 200, `OK`, p=0.0009 | [03](screenshots/03_predict_ok.jpg) |
-| 4 | `POST /predict` payload incompleto | 400, `Campo mancante o non valido: 'Air temperature'` | [04](screenshots/04_predict_error_400.jpg) |
-| 5 | `test_service.py` contro l'URL Render | entrambi i casi come atteso | [05](screenshots/05_test_service_output.txt) |
+| 2 | `POST /predict` high overstrain/wear | 200, `GUASTO`, p=0.9993 | [02](screenshots/02_predict_guasto.jpg) |
+| 3 | `POST /predict` normal machine | 200, `OK`, p=0.0009 | [03](screenshots/03_predict_ok.jpg) |
+| 4 | `POST /predict` incomplete payload | 400, `Campo mancante o non valido: 'Air temperature'` | [04](screenshots/04_predict_error_400.jpg) |
+| 5 | `test_service.py` against the Render URL | both cases as expected | [05](screenshots/05_test_service_output.txt) |
+
+Note: the API's JSON keys and messages (`predizione`, `stato`, `GUASTO`, `Campo mancante...`) are in Italian, as returned by the service.
 
 ![Health check](screenshots/01_health_check.jpg)
 ![Predict GUASTO](screenshots/02_predict_guasto.jpg)
 ![Predict OK](screenshots/03_predict_ok.jpg)
-![Errore 400](screenshots/04_predict_error_400.jpg)
+![Error 400](screenshots/04_predict_error_400.jpg)
