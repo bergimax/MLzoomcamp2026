@@ -47,6 +47,7 @@ The final tuned **XGBoost** model is served as a containerized **Flask REST API*
 ├── best_model_ai4i.pkl       # Serialized model package (model, optimal threshold, feature order)
 ├── requirements.txt          # Python dependencies
 ├── Dockerfile                # Container definition for local and cloud deployment
+├── deployment/               # Render.com deploy guide + screenshots of live tests
 └── README.md                 # Project documentation
 ```
 
@@ -115,7 +116,7 @@ python test_service.py
 
 Or send a manual `curl` request:
 ```bash
-curl -X POST [http://127.0.0.1:5000/predict](http://127.0.0.1:5000/predict) \
+curl -X POST http://127.0.0.1:5000/predict \
   -H "Content-Type: application/json" \
   -d '{
     "Type": "L",
@@ -155,6 +156,32 @@ Once running, verify the service by opening `http://127.0.0.1:5000/` in your bro
 
 ---
 
-## 6. Cloud Deployment
+## 6. Cloud Deployment (Render.com)
 
-*(Work in progress — add your public Render / Google Cloud Run URL and a screenshot of a live `/predict` test here once deployed.)*
+Il servizio è online su: **https://predictive-maintenance-y650.onrender.com**
+
+> Piano Free: dopo inattività la prima richiesta può richiedere 20-60 s (cold start).
+
+```bash
+# Health check
+curl https://predictive-maintenance-y650.onrender.com/
+
+# Predizione
+curl -X POST https://predictive-maintenance-y650.onrender.com/predict \
+  -H "Content-Type: application/json" \
+  -d '{"Type":"L","Air temperature":300.5,"Process temperature":309.2,"Rotational speed":1320,"Torque":65.5,"Tool wear":215}'
+```
+
+Guida passo-passo al deploy: [`deployment/README.md`](deployment/README.md).
+
+### Screenshot dei test sul servizio live
+
+| Health check (`GET /`) | Macchina a rischio → `GUASTO` |
+|---|---|
+| ![health](deployment/screenshots/01_health_check.jpg) | ![guasto](deployment/screenshots/02_predict_guasto.jpg) |
+
+| Macchina normale → `OK` | Payload incompleto → HTTP 400 |
+|---|---|
+| ![ok](deployment/screenshots/03_predict_ok.jpg) | ![errore](deployment/screenshots/04_predict_error_400.jpg) |
+
+Output di `test_service.py` puntato all'URL Render: [`deployment/screenshots/05_test_service_output.txt`](deployment/screenshots/05_test_service_output.txt).
