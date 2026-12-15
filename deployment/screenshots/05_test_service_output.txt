@@ -1,0 +1,8 @@
+
+--- Macchina normale (atteso: OK) ---
+Status code: 200
+Risposta: {'predizione': 0, 'probabilita_guasto': 0.0009, 'soglia_usata': 0.85, 'stato': 'OK'}
+
+--- Sovraccarico / usura alta (atteso: GUASTO) ---
+Status code: 200
+Risposta: {'predizione': 1, 'probabilita_guasto': 0.9993, 'soglia_usata': 0.85, 'stato': 'GUASTO'}
