@@ -48,9 +48,12 @@ def main():
     df = load_data()
     X, y = prepare_features(df)
 
-    # Split stratificato 80/20
-    X_train, X_test, y_train, y_test = train_test_split(
+    # Split stratificato: test 20%, poi validation 20% del restante (~64/16/20)
+    X_train_full, X_test, y_train_full, y_test = train_test_split(
         X, y, test_size=0.2, stratify=y, random_state=42
+    )
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_train_full, y_train_full, test_size=0.2, stratify=y_train_full, random_state=42
     )
 
     pos_weight = (y_train == 0).sum() / (y_train == 1).sum()
@@ -79,13 +82,16 @@ def main():
     best_model = grid.best_estimator_
     print("Migliori parametri:", grid.best_params_)
 
-    # Ottimizzazione soglia per massimizzare F1-score
-    probs = best_model.predict_proba(X_test)[:, 1]
+    # Ottimizzazione soglia per massimizzare F1-score sul VALIDATION set
+    val_probs = best_model.predict_proba(X_val)[:, 1]
     soglie = np.arange(0.10, 0.95, 0.05)
-    best_soglia = float(max(
+    best_soglia = round(float(max(
         soglie,
-        key=lambda s: f1_score(y_test, (probs >= s).astype(int), zero_division=0)
-    ))
+        key=lambda s: f1_score(y_val, (val_probs >= s).astype(int), zero_division=0)
+    )), 2)
+
+    # Valutazione finale sul TEST set con la soglia scelta sul validation
+    probs = best_model.predict_proba(X_test)[:, 1]
 
     preds = (probs >= best_soglia).astype(int)
     print(f"\n--- Metriche Test Set (Soglia: {best_soglia:.2f}) ---")

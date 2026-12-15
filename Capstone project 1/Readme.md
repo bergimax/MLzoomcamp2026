@@ -98,7 +98,7 @@ Run the standalone training script:
 ```bash
 python train.py
 ```
-This script loads `data/ai4i2020.csv` (automatically downloading it from UCI if missing), performs feature engineering and hyperparameter tuning, optimizes the decision threshold, prints test metrics, and saves `best_model_ai4i.pkl`.
+This script loads `data/ai4i2020.csv` (automatically downloading it from UCI if missing), performs feature engineering and hyperparameter tuning, selects the F1-optimal decision threshold on a held-out validation set (the test set is used only for the final metrics, ~64/16/20 train/validation/test split), prints test metrics, and saves `best_model_ai4i.pkl`.
 
 ### Step C: Run the Web Service Locally
 Start the Flask API:
@@ -131,8 +131,8 @@ Expected JSON response:
 ```json
 {
   "predizione": 1,
-  "probabilita_guasto": 0.9412,
-  "soglia_usata": 0.75,
+  "probabilita_guasto": 0.9993,
+  "soglia_usata": 0.85,
   "stato": "GUASTO"
 }
 ```

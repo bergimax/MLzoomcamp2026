@@ -68,10 +68,19 @@ df_clean["Type"] = df_clean["Type"].map({"L": 0, "M": 1, "H": 2})
 X = df_clean.drop(columns=["Machine failure"])
 y = df_clean["Machine failure"]
 
-X_train, X_test, y_train, y_test = train_test_split(
+# Test set (20%) tenuto da parte per la valutazione finale
+X_train_full, X_test, y_train_full, y_test = train_test_split(
     X, y,
     test_size=0.2,
     stratify=y,
+    random_state=42
+)
+
+# Validation set (20% del restante) usato per scegliere la soglia di decisione
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train_full, y_train_full,
+    test_size=0.2,
+    stratify=y_train_full,
     random_state=42
 )
 
@@ -79,6 +88,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 
 scaler = StandardScaler()
 X_train_scaled = scaler.fit_transform(X_train)
+X_val_scaled = scaler.transform(X_val)
 X_test_scaled = scaler.transform(X_test)
 
 # Riproducibilità
@@ -145,6 +155,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 # Conversione in tensori PyTorch
 X_tr_t = torch.tensor(X_train_scaled, dtype=torch.float32)
 y_tr_t = torch.tensor(y_train.values, dtype=torch.float32).unsqueeze(1)
+X_val_t = torch.tensor(X_val_scaled, dtype=torch.float32)
 X_te_t = torch.tensor(X_test_scaled, dtype=torch.float32)
 
 train_loader = DataLoader(TensorDataset(X_tr_t, y_tr_t), batch_size=64, shuffle=True)
@@ -183,25 +194,27 @@ for epoch in range(epochs):
         loss.backward()
         optimizer.step()
 
-# Valutazione sul test set
+# Probabilità su validation (per la soglia) e test (per la valutazione)
 model.eval()
 with torch.no_grad():
-    test_logits = model(X_te_t.to(device))
-    mlp_probs = torch.sigmoid(test_logits).cpu().numpy().flatten()
+    mlp_val_probs = torch.sigmoid(model(X_val_t.to(device))).cpu().numpy().flatten()
+    mlp_probs = torch.sigmoid(model(X_te_t.to(device))).cpu().numpy().flatten()
 
 valuta_modello("PyTorch MLP", y_test, mlp_probs)
 
 ## Modifiche delle soglie
+# (nome, probabilità su validation, probabilità su test)
 modelli_probs = [
-    ("Logistic Regression", lr_probs),
-    ("XGBoost", xgb_probs),
-    ("MLP", mlp_probs)
+    ("Logistic Regression", lr.predict_proba(X_val_scaled)[:, 1], lr_probs),
+    ("XGBoost", xgb.predict_proba(X_val)[:, 1], xgb_probs),
+    ("MLP", mlp_val_probs, mlp_probs)
 ]
 
-for nome, probs in modelli_probs:
+# Soglia scelta sul VALIDATION, metriche calcolate sul TEST
+for nome, val_probs, probs in modelli_probs:
     best_soglia = max(
         soglie,
-        key=lambda s: f1_score(y_test, (probs >= s).astype(int), zero_division=0)
+        key=lambda s: f1_score(y_val, (val_probs >= s).astype(int), zero_division=0)
     )
     valuta_modello(nome, y_test, probs, soglia=best_soglia)
 
